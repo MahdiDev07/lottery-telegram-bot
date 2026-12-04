@@ -245,7 +245,7 @@ async def send_json_backups(bot, caption_prefix: str = "بکاپ خودکار") 
     stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
     sent_count = 0
 
-    for path in (ALL_DATA_FILE, ACTIVE_DATA_FILE):
+    for path in (STARTERS_DATA_FILE, ALL_DATA_FILE, ACTIVE_DATA_FILE):
         if not path.exists():
             logger.warning("فایل بکاپ وجود ندارد: %s", path)
             continue
@@ -263,6 +263,7 @@ async def send_json_backups(bot, caption_prefix: str = "بکاپ خودکار") 
             logger.error("خطای تلگرام در ارسال فایل %s به %s: %s", path.name, ADMIN_CHAT_ID, exc)
 
     return sent_count
+
 
 async def register_user(update: Update, from_callback: bool = False) -> None:
     user = update.effective_user
@@ -364,6 +365,7 @@ async def handle_channel_member_update(update: Update, context: ContextTypes.DEF
                 pass
             await send_json_backups(context.bot, caption_prefix="خروج کاربر از کانال")
 
+
 async def backup_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     user = update.effective_user
     if not user or not update.message:
@@ -378,6 +380,7 @@ async def backup_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
         await update.message.reply_text(
             "هیچ فایل بکاپی ارسال نشد. ممکن است فایل‌های JSON هنوز ساخته نشده باشند یا خطایی رخ داده باشد؛ Logs را بررسی کنید."
         )
+
 
 def start_health_server() -> None:
     port = int(os.environ.get("PORT", "10000"))
@@ -400,8 +403,10 @@ def start_health_server() -> None:
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
 
+
 async def error_handler(update: object, context) -> None:
     logger.error("Exception while handling an update:", exc_info=context.error)
+
 
 def main() -> None:
     app = Application.builder().token(BOT_TOKEN).read_timeout(30.0).write_timeout(30.0).connect_timeout(30.0).build()
