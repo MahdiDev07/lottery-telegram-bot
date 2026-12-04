@@ -5,6 +5,9 @@ import secrets
 from datetime import datetime, timezone
 from pathlib import Path
 
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import threading
+
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
 from telegram.constants import ChatMemberStatus
 from telegram.error import TelegramError
@@ -352,6 +355,27 @@ async def backup_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
     await send_json_backups(context.bot, caption_prefix="بکاپ دستی")
     await update.message.reply_text("فایل‌های بکاپ ارسال شدند.")
 
+def start_health_server() -> None:
+    port = int(os.environ.get("PORT", "10000"))
+
+    class HealthHandler(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            self.send_response(200)
+            self.send_header("Content-type", "text/plain; charset=utf-8")
+            self.end_headers()
+            self.wfile.write(b"OK")
+
+        def do_HEAD(self) -> None:
+            self.send_response(200)
+            self.end_headers()
+
+        def log_message(self, format: str, *args) -> None:
+            return
+
+    server = ThreadingHTTPServer(("0.0.0.0", port), HealthHandler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+
 def main() -> None:
     app = Application.builder().token(BOT_TOKEN).build()
 
@@ -359,6 +383,7 @@ def main() -> None:
     app.add_handler(CallbackQueryHandler(handle_check_callback, pattern="^check_membership$"))
     app.add_handler(ChatMemberHandler(handle_channel_member_update, ChatMemberHandler.CHAT_MEMBER))
     app.add_handler(CommandHandler("backup", backup_command))
+    start_health_server()
 
     app.run_polling(allowed_updates=Update.ALL_TYPES)
 
