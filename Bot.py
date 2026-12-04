@@ -19,10 +19,18 @@ from telegram.ext import (
     ContextTypes,
 )
 
+import logging
+
+logging.basicConfig(
+    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
+    level=logging.INFO,
+)
+logger = logging.getLogger(__name__)
+
 BOT_TOKEN = "8993519363:AAGmpfnAtGR36eFR-Ki4pkTUD6KNf3MSMdc"
 CHANNEL_ID = "@beautyplus_jolfa"  # یا شناسه عددی مثل -1001234567890
 CHANNEL_URL = "https://t.me/beautyplus_jolfa"
-ADMIN_CHAT_ID_RAW = os.environ.get("6623157373", "0").strip() #ADMIN chat id
+ADMIN_CHAT_ID_RAW = os.environ.get("6623157373", "").strip() #ADMIN chat id
 ADMIN_CHAT_ID: int | None = int(ADMIN_CHAT_ID_RAW) if ADMIN_CHAT_ID_RAW.lstrip("-").isdigit() else None
 
 STARTERS_DATA_FILE = Path("starters.json")
@@ -214,7 +222,7 @@ async def is_user_member(context: ContextTypes.DEFAULT_TYPE, user_id: int) -> bo
 def membership_keyboard() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup([
         [InlineKeyboardButton("عضویت در کانال", url=CHANNEL_URL)],
-        [InlineKeyboardButton("عضو شدم ✅", callback_data="check_membership")],
+        [InlineKeyboardButton("تایید عضویت", callback_data="check_membership")],
     ])
 
 
@@ -287,7 +295,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         await register_user(update, from_callback=False)
     else:
         await update.message.reply_text(
-            text="برای شرکت در قرعه‌کشی ابتدا در کانال عضو شوید و سپس روی «عضو شدم» کلیک کنید.",
+            text="برای شرکت در قرعه‌کشی ابتدا در کانال عضو شوید و سپس روی «تایید عضویت» کلیک کنید.",
             reply_markup=membership_keyboard(),
         )
 
@@ -303,7 +311,7 @@ async def handle_check_callback(update: Update, context: ContextTypes.DEFAULT_TY
         await register_user(update, from_callback=True)
     else:
         await query.answer(
-            text="هنوز عضو کانال نشده‌اید. ابتدا عضو شوید و سپس «عضو شدم» را بزنید.",
+            text="هنوز عضو کانال نشده‌اید. ابتدا عضو شوید و سپس «تایید عضویت» را بزنید.",
             show_alert=True,
         )
 
@@ -334,7 +342,7 @@ async def handle_channel_member_update(update: Update, context: ContextTypes.DEF
             left_message = (
                 f"{RLM}{full_name} عزیز،\n"
                 f"شما به علت خارج شدن از کانال از قرعه‌کشی حذف شدین.\n"
-                f"اگه می‌خواین دوباره توی قرعه‌کشی ثبت‌نام کنین، وارد کانال بشین و روی «عضو شدم» کلیک کنین."
+                f"اگه می‌خواین دوباره توی قرعه‌کشی ثبت‌نام کنین، وارد کانال بشین و روی «تایید عضویت» کلیک کنین."
             )
             try:
                 await context.bot.send_message(
@@ -376,13 +384,17 @@ def start_health_server() -> None:
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
 
+async def error_handler(update: object, context) -> None:
+    logger.error("Exception while handling an update:", exc_info=context.error)
+
 def main() -> None:
-    app = Application.builder().token(BOT_TOKEN).build()
+    app = Application.builder().token(BOT_TOKEN).read_timeout(30.0).write_timeout(30.0).connect_timeout(30.0).build()
 
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CallbackQueryHandler(handle_check_callback, pattern="^check_membership$"))
     app.add_handler(ChatMemberHandler(handle_channel_member_update, ChatMemberHandler.CHAT_MEMBER))
     app.add_handler(CommandHandler("backup", backup_command))
+    app.add_error_handler(error_handler)
     start_health_server()
 
     app.run_polling(allowed_updates=Update.ALL_TYPES)
