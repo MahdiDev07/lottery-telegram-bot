@@ -30,7 +30,7 @@ logger = logging.getLogger(__name__)
 BOT_TOKEN = "8993519363:AAGmpfnAtGR36eFR-Ki4pkTUD6KNf3MSMdc"
 CHANNEL_ID = "@beautyplus_jolfa"  # یا شناسه عددی مثل -1001234567890
 CHANNEL_URL = "https://t.me/beautyplus_jolfa"
-ADMIN_CHAT_ID_RAW = os.environ.get("6623157373", "").strip() #ADMIN chat id
+ADMIN_CHAT_ID_RAW = os.environ.get("ADMIN_CHAT_ID", "").strip() #ADMIN chat id
 ADMIN_CHAT_ID: int | None = int(ADMIN_CHAT_ID_RAW) if ADMIN_CHAT_ID_RAW.lstrip("-").isdigit() else None
 
 STARTERS_DATA_FILE = Path("starters.json")
