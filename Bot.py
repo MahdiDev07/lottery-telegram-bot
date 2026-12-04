@@ -214,7 +214,7 @@ async def is_user_member(context: ContextTypes.DEFAULT_TYPE, user_id: int) -> bo
 def membership_keyboard() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup([
         [InlineKeyboardButton("عضویت در کانال", url=CHANNEL_URL)],
-        [InlineKeyboardButton("تایید عضویت", callback_data="check_membership")],
+        [InlineKeyboardButton("عضو شدم ✅", callback_data="check_membership")],
     ])
 
 
@@ -287,7 +287,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         await register_user(update, from_callback=False)
     else:
         await update.message.reply_text(
-            text="برای شرکت در قرعه‌کشی ابتدا در کانال عضو شوید و سپس روی «تایید عضویت» کلیک کنید.",
+            text="برای شرکت در قرعه‌کشی ابتدا در کانال عضو شوید و سپس روی «عضو شدم» کلیک کنید.",
             reply_markup=membership_keyboard(),
         )
 
@@ -303,7 +303,7 @@ async def handle_check_callback(update: Update, context: ContextTypes.DEFAULT_TY
         await register_user(update, from_callback=True)
     else:
         await query.answer(
-            text="هنوز عضو کانال نشده‌اید. ابتدا عضو شوید و سپس «تایید عضویت» را بزنید.",
+            text="هنوز عضو کانال نشده‌اید. ابتدا عضو شوید و سپس «عضو شدم» را بزنید.",
             show_alert=True,
         )
 
@@ -334,7 +334,7 @@ async def handle_channel_member_update(update: Update, context: ContextTypes.DEF
             left_message = (
                 f"{RLM}{full_name} عزیز،\n"
                 f"شما به علت خارج شدن از کانال از قرعه‌کشی حذف شدین.\n"
-                f"اگه می‌خواین دوباره توی قرعه‌کشی ثبت‌نام کنین، وارد کانال بشین و روی «تایید عضویت» کلیک کنین."
+                f"اگه می‌خواین دوباره توی قرعه‌کشی ثبت‌نام کنین، وارد کانال بشین و روی «عضو شدم» کلیک کنین."
             )
             try:
                 await context.bot.send_message(
