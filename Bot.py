@@ -222,7 +222,7 @@ async def is_user_member(context: ContextTypes.DEFAULT_TYPE, user_id: int) -> bo
 def membership_keyboard() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup([
         [InlineKeyboardButton("عضویت در کانال", url=CHANNEL_URL)],
-        [InlineKeyboardButton("تایید عضویت", callback_data="check_membership")],
+        [InlineKeyboardButton("عضو شدم✅", callback_data="check_membership")],
     ])
 
 
@@ -236,23 +236,33 @@ async def send_reply(update: Update, text: str, from_callback: bool) -> None:
     elif update.message:
         await update.message.reply_text(text=text)
 
-async def send_json_backups(bot, caption_prefix: str = "بکاپ خودکار") -> None:
+
+async def send_json_backups(bot, caption_prefix: str = "بکاپ خودکار") -> int:
     if not ADMIN_CHAT_ID:
-        return
+        logger.warning("ADMIN_CHAT_ID تنظیم نشده است؛ بکاپ ارسال نشد.")
+        return 0
 
     stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
+    sent_count = 0
+
     for path in (ALL_DATA_FILE, ACTIVE_DATA_FILE):
-        if path.exists():
-            try:
-                with path.open("rb") as f:
-                    await bot.send_document(
-                        chat_id=ADMIN_CHAT_ID,
-                        document=f,
-                        filename=path.name,
-                        caption=f"{caption_prefix} — {path.name}\n{stamp}",
-                    )
-            except TelegramError:
-                pass
+        if not path.exists():
+            logger.warning("فایل بکاپ وجود ندارد: %s", path)
+            continue
+
+        try:
+            with path.open("rb") as f:
+                await bot.send_document(
+                    chat_id=ADMIN_CHAT_ID,
+                    document=f,
+                    filename=path.name,
+                    caption=f"{caption_prefix} — {path.name}\n{stamp}",
+                )
+            sent_count += 1
+        except TelegramError as exc:
+            logger.error("خطای تلگرام در ارسال فایل %s به %s: %s", path.name, ADMIN_CHAT_ID, exc)
+
+    return sent_count
 
 async def register_user(update: Update, from_callback: bool = False) -> None:
     user = update.effective_user
@@ -295,7 +305,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         await register_user(update, from_callback=False)
     else:
         await update.message.reply_text(
-            text="برای شرکت در قرعه‌کشی ابتدا در کانال عضو شوید و سپس روی «تایید عضویت» کلیک کنید.",
+            text="برای شرکت در قرعه‌کشی ابتدا در کانال عضو شوید و سپس روی «عضو شدم» کلیک کنید.",
             reply_markup=membership_keyboard(),
         )
 
@@ -311,7 +321,7 @@ async def handle_check_callback(update: Update, context: ContextTypes.DEFAULT_TY
         await register_user(update, from_callback=True)
     else:
         await query.answer(
-            text="هنوز عضو کانال نشده‌اید. ابتدا عضو شوید و سپس «تایید عضویت» را بزنید.",
+            text="هنوز عضو کانال نشده‌اید. ابتدا عضو شوید و سپس «عضو شدم» را بزنید.",
             show_alert=True,
         )
 
@@ -342,7 +352,7 @@ async def handle_channel_member_update(update: Update, context: ContextTypes.DEF
             left_message = (
                 f"{RLM}{full_name} عزیز،\n"
                 f"شما به علت خارج شدن از کانال از قرعه‌کشی حذف شدین.\n"
-                f"اگه می‌خواین دوباره توی قرعه‌کشی ثبت‌نام کنین، وارد کانال بشین و روی «تایید عضویت» کلیک کنین."
+                f"اگه می‌خواین دوباره توی قرعه‌کشی ثبت‌نام کنین، وارد کانال بشین و روی «عضو شدم» کلیک کنین."
             )
             try:
                 await context.bot.send_message(
@@ -360,8 +370,14 @@ async def backup_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
         return
     if ADMIN_CHAT_ID is not None and user.id != ADMIN_CHAT_ID:
         return
-    await send_json_backups(context.bot, caption_prefix="بکاپ دستی")
-    await update.message.reply_text("فایل‌های بکاپ ارسال شدند.")
+
+    sent_count = await send_json_backups(context.bot, caption_prefix="بکاپ دستی")
+    if sent_count > 0:
+        await update.message.reply_text(f"{sent_count} فایل بکاپ ارسال شد.")
+    else:
+        await update.message.reply_text(
+            "هیچ فایل بکاپی ارسال نشد. ممکن است فایل‌های JSON هنوز ساخته نشده باشند یا خطایی رخ داده باشد؛ Logs را بررسی کنید."
+        )
 
 def start_health_server() -> None:
     port = int(os.environ.get("PORT", "10000"))
